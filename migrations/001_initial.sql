@@ -1,0 +1,8 @@
+CREATE SCHEMA IF NOT EXISTS teamos;
+REVOKE ALL ON SCHEMA teamos FROM PUBLIC;
+CREATE TABLE IF NOT EXISTS teamos.users (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name varchar(100) NOT NULL, email varchar(254) NOT NULL UNIQUE, password_hash text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS teamos.projects (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id bigint NOT NULL REFERENCES teamos.users(id) ON DELETE CASCADE, name varchar(150) NOT NULL, description text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS teamos.tasks (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, project_id bigint NOT NULL REFERENCES teamos.projects(id) ON DELETE CASCADE, title varchar(200) NOT NULL, owner varchar(100) NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'todo' CHECK (status IN ('todo','doing','done')), priority text NOT NULL DEFAULT 'medium' CHECK (priority IN ('low','medium','high')), due_date date, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(project_id,id));
+CREATE TABLE IF NOT EXISTS teamos.task_dependencies (project_id bigint NOT NULL, task_id bigint NOT NULL, depends_on_id bigint NOT NULL, PRIMARY KEY(task_id,depends_on_id), CHECK(task_id <> depends_on_id), FOREIGN KEY(project_id,task_id) REFERENCES teamos.tasks(project_id,id) ON DELETE CASCADE, FOREIGN KEY(project_id,depends_on_id) REFERENCES teamos.tasks(project_id,id) ON DELETE CASCADE);
+CREATE INDEX IF NOT EXISTS teamos_projects_user_idx ON teamos.projects(user_id);
+CREATE INDEX IF NOT EXISTS teamos_tasks_project_idx ON teamos.tasks(project_id);

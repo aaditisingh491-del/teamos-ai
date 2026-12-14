@@ -1,0 +1,38 @@
+const {test,after} = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const app = require('../server');
+const pool = require('../db');
+const email=`integration-${crypto.randomUUID()}@example.test`;
+const email2=`integration-${crypto.randomUUID()}@example.test`;
+let server,base,cookie,cookie2,pid,first,second;
+async function request(method,path,body,session=cookie,headers={}){const res=await fetch(base+path,{method,headers:{...(body?{'content-type':'application/json'}:{}),...(session?{cookie:session}:{}),...headers},body:body?JSON.stringify(body):undefined});let data=null;if(res.status!==204)data=await res.json();return {status:res.status,data,cookie:res.headers.get('set-cookie')?.split(';')[0]};}
+after(async()=>{await pool.query('DELETE FROM teamos.users WHERE email=ANY($1)',[[email,email2]]);await pool.end();if(server)await new Promise(resolve=>server.close(resolve));});
+test('API and database integration',async()=>{server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));base=`http://127.0.0.1:${server.address().port}`;
+let r=await request('GET','/api/health');assert.equal(r.status,200);assert.equal(r.data.database,'connected');
+r=await request('GET','/api/projects',null,null);assert.equal(r.status,401);
+r=await request('POST','/api/auth/register',{name:'Integration',email,password:'strong-test-password'},null);assert.equal(r.status,201);cookie=r.cookie;assert.ok(cookie);
+r=await request('POST','/api/auth/register',{name:'Duplicate',email,password:'strong-test-password'},null);assert.equal(r.status,409);
+r=await request('POST','/api/auth/login',{email,password:'wrong-password'},null);assert.equal(r.status,401);
+r=await request('POST','/api/auth/login',{email,password:'strong-test-password'},null);assert.equal(r.status,200);cookie=r.cookie;
+r=await request('POST','/api/auth/register',{name:'Other',email:email2,password:'strong-test-password'},null);assert.equal(r.status,201);cookie2=r.cookie;
+r=await request('POST','/api/projects',{name:'Test project',description:'integration'},cookie);assert.equal(r.status,201);pid=r.data.project.id;
+r=await request('PATCH',`/api/projects/${pid}`,{name:'Updated project',description:'changed'},cookie);assert.equal(r.status,200);assert.equal(r.data.project.name,'Updated project');
+r=await request('GET',`/api/projects/${pid}/tasks`,null,cookie2);assert.equal(r.status,404);
+r=await request('POST',`/api/projects/${pid}/tasks`,{title:'First',due_date:'2030-01-15'},cookie);assert.equal(r.status,201);first=r.data.task;assert.equal(first.due_date,'2030-01-15');
+r=await request('POST',`/api/projects/${pid}/tasks`,{title:'Second',dependencies:[first.id]},cookie);assert.equal(r.status,201);second=r.data.task;
+r=await request('PUT',`/api/projects/${pid}/tasks/${second.id}`,{...second,status:'done'},cookie);assert.equal(r.status,400);
+r=await request('PUT',`/api/projects/${pid}/tasks/${first.id}`,{...first,dependencies:[second.id]},cookie);assert.equal(r.status,400);
+r=await request('PUT',`/api/projects/${pid}/tasks/${first.id}`,{...first,status:'done'},cookie);assert.equal(r.status,200);
+r=await request('PUT',`/api/projects/${pid}/tasks/${second.id}`,{...second,status:'done'},cookie);assert.equal(r.status,200);
+r=await request('PUT',`/api/projects/${pid}/tasks/${first.id}`,{...first,status:'todo'},cookie);assert.equal(r.status,400);
+r=await request('GET',`/api/projects/${pid}/tasks`,null,cookie);assert.equal(r.data.tasks[0].due_date,'2030-01-15');assert.equal(r.data.tasks.length,2);assert.equal(r.data.tasks[1].status,'done');
+if(!process.env.GEMINI_API_KEY){r=await request('POST',`/api/projects/${pid}/insights`,{},cookie);assert.equal(r.status,503);}
+r=await request('DELETE',`/api/projects/${pid}/tasks/${second.id}`,null,cookie2);assert.equal(r.status,404);
+r=await request('DELETE',`/api/projects/${pid}/tasks/${second.id}`,null,cookie);assert.equal(r.status,204);
+r=await request('DELETE',`/api/projects/${pid}`,null,cookie2);assert.equal(r.status,404);
+r=await request('POST','/api/projects/not-an-id/tasks',{title:'Invalid'},cookie);assert.equal(r.status,400);
+r=await request('POST','/api/projects',{name:'bad'},cookie,{origin:'https://evil.example'});assert.equal(r.status,403);
+r=await request('DELETE',`/api/projects/${pid}`,null,cookie);assert.equal(r.status,204);
+r=await request('POST','/api/auth/logout',{},cookie);assert.equal(r.status,204);
+});
