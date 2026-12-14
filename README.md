@@ -1,6 +1,19 @@
 # TeamOS — dependency-aware project workspace
 
+**Live application:** [teamos-ai.onrender.com](https://teamos-ai.onrender.com/)
+
+**Repository:** [github.com/aaditisingh491-del/teamos-ai](https://github.com/aaditisingh491-del/teamos-ai)
+
 TeamOS is a full-stack project and task management application. Each account has its own projects, a three-column board, task priorities and deadlines, multiple prerequisites, blocker detection, and on-demand Gemini project insights.
+
+## Technology stack
+
+- Frontend: HTML, CSS, and vanilla JavaScript
+- Backend: Node.js and Express
+- Database: PostgreSQL on Supabase
+- Authentication: bcrypt and JWT in HttpOnly cookies
+- AI: Google Gemini API
+- Hosting: Render free web service
 
 ## Architecture
 
