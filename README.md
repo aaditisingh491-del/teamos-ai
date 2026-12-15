@@ -6,6 +6,12 @@
 
 TeamOS is a full-stack project and task management application. Each account has its own projects, a three-column board, task priorities and deadlines, multiple prerequisites, blocker detection, and on-demand Gemini project insights.
 
+## Interface and demo
+
+The redesign includes an editorial landing page, an accessible sample workspace, and an authenticated workspace with overview, projects, task board/list views, filters, and a Gemini insight screen. The demo uses clearly labelled synthetic data and is read-only. Task owners are text labels; “My tasks” matches the profile name exactly, and does not imply membership or collaboration. Recent activity shows project creation only, because the existing API does not provide an audit feed. The AI screen requests one comprehensive analysis from the existing endpoint, rather than pretending to support a free-form chat.
+
+Task cards support drag and drop on desktop and accessible edit/status controls for keyboard and touch. A task cannot be completed before its prerequisites; the server remains authoritative. The redesign bundles DM Sans and DM Serif Display under the SIL Open Font License and selected Lucide icons under their included license.
+
 ## Technology stack
 
 - Frontend: HTML, CSS, and vanilla JavaScript
